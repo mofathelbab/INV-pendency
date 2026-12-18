@@ -195,6 +195,9 @@ body.st-closed #kpis,body.st-closed #aging,body.st-closed #daily{display:none!im
 .vt tr.today td:first-child{color:var(--g);font-weight:800}
 body:not(.mode-res) .rv{display:none!important}
 body:not(.mode-prod) .qv{display:none!important}
+body.mode-miss .pv{display:none!important}
+body:not(.mode-miss) .mv{display:none!important}
+.c-bar{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;white-space:nowrap}
 body.mode-prod .rv-or-pv{display:none!important}
 .hm td.h{min-width:44px;text-align:center;font-variant-numeric:tabular-nums;font-size:12px;padding:6px 4px;border-left:1px solid var(--line)}
 .hm th.h{text-align:center;padding:6px 4px;min-width:44px}
@@ -260,6 +263,7 @@ td.num.ok{color:var(--g);font-weight:800} td.num.low{color:var(--r);font-weight:
     <a class="pv" href="#warehouses">Overview</a><a class="pv" href="#aging">Aging</a><a class="pv" href="#types">Process types</a><a class="pv" href="#daily">By day</a><a class="pv" href="#jobsec">Jobs</a>
     <a class="qv" href="#p-warehouses">Overview</a><a class="qv" href="#p-days">By day</a><a class="qv" href="#p-hours">By hour</a><a class="qv" href="#p-top">Top 5</a><a class="qv" href="#p-tenure">Employee aging</a><a class="qv" href="#p-hourly">Hourly by user</a><a class="qv" href="#p-hlead">Best & worst by hour</a><a class="qv" href="#p-users">Users</a>
     <a class="rv" href="#r-warehouses">Overview</a><a class="rv" href="#r-aging">Aging</a><a class="rv" href="#r-reasons">Reasons</a><a class="rv" href="#r-sec">Reservations</a>
+    <a class="mv" href="#m-warehouses">Overview</a><a class="mv" href="#m-aging">Aging</a><a class="mv" href="#m-types">Process types</a><a class="mv" href="#m-days">By day</a><a class="mv" href="#m-users">Users</a><a class="mv" href="#m-sec">Missing lines</a>
   </nav>
 </header>
 
@@ -272,6 +276,7 @@ td.num.ok{color:var(--g);font-weight:800} td.num.low{color:var(--r);font-weight:
       <button class="mode" type="button" data-mode="pend" aria-pressed="true">Pendencies</button>
       <button class="mode" type="button" data-mode="res" aria-pressed="false">Reservations</button>
       <button class="mode" type="button" data-mode="prod" aria-pressed="false">Productivity</button>
+      <button class="mode" type="button" data-mode="miss" aria-pressed="false">Missing putaway</button>
     </div>
   </div>
 
@@ -303,6 +308,11 @@ td.num.ok{color:var(--g);font-weight:800} td.num.low{color:var(--r);font-weight:
       <span class="pill">Employee aging</span><select class="in" id="pten" aria-label="Employee aging"><option value="All">All employees</option></select>
       <button class="btn yb" id="pLoad" type="button">Load productivity CSV</button>
       <input type="file" id="pFile" accept=".csv,text/csv" multiple hidden>
+    </div>
+    <div class="sel mv">
+      <select class="in" id="mptype" aria-label="Process type"><option value="All">All process types</option></select>
+      <button class="btn yb" id="mLoad" type="button">Load missing CSV</button>
+      <input type="file" id="mFile" accept=".csv,text/csv" multiple hidden>
     </div>
     <div class="sel rv">
       <select class="in" id="reason" aria-label="Reservation reason"><option value="All">All reasons</option></select>
@@ -508,6 +518,60 @@ td.num.ok{color:var(--g);font-weight:800} td.num.low{color:var(--r);font-weight:
     </div>
     <div class="foot"><span id="rcount"></span><button class="btn" id="rmore" type="button" hidden>Show 200 more</button></div>
   </section>
+  <!-- missing putaway -->
+  <p class="note mv" id="mInfo"></p>
+  <section class="sec mv" id="m-warehouses">
+    <div><h2 class="h">Missing putaway by warehouse</h2></div>
+    <div class="cards" id="mcards"></div>
+  </section>
+  <section class="kpis mv" id="mkpis">
+    <div class="kpi" style="--k:var(--r)"><span class="lbl">Missing qty</span><span class="big" data-m="qty">—</span></div>
+    <div class="kpi" style="--k:var(--b)"><span class="lbl">Missing lines</span><span class="big" data-m="lines">—</span></div>
+    <div class="kpi" style="--k:var(--p)"><span class="lbl">Containers</span><span class="big" data-m="conts">—</span></div>
+    <div class="kpi" style="--k:var(--g)"><span class="lbl">Barcodes</span><span class="big" data-m="bars">—</span></div>
+    <div class="kpi" style="--k:var(--y)"><span class="lbl">Users who marked missing</span><span class="big" data-m="users">—</span></div>
+    <div class="kpi" style="--k:var(--o)"><span class="lbl">Qty missing over 2 days</span><span class="big" data-m="old">—</span></div>
+    <div class="kpi" style="--k:var(--a)"><span class="lbl">Oldest (days)</span><span class="big" data-m="oldest">—</span></div>
+  </section>
+  <div class="grid2 mv">
+    <section class="panel" id="m-aging">
+      <div class="ph"><div class="ico" style="--ic:rgba(248,113,113,.14);--icc:var(--r)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div><div><h2 class="h">Missing for</h2><p class="note">Days since the line was marked missing. Click a row to filter.</p></div></div>
+      <div class="exrows" id="mAge"></div>
+    </section>
+    <section class="panel" id="m-types">
+      <div class="ph"><div class="ico" style="--ic:rgba(96,165,250,.14);--icc:var(--b)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 12h16M4 18h8"/></svg></div><div><h2 class="h">Missing qty by process type</h2></div></div>
+      <div class="chart" id="mType"></div>
+    </section>
+  </div>
+  <section class="panel mv" id="m-days">
+    <div class="ph"><div class="ico" style="--ic:rgba(52,211,153,.14);--icc:var(--g)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><div><h2 class="h">Missing qty, by day marked missing</h2></div></div>
+    <div class="chart" id="mDay"></div>
+  </section>
+  <section class="panel mv" id="m-users">
+    <div class="ph"><div class="ico" style="--ic:rgba(167,139,250,.16);--icc:var(--p)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></div><div><h2 class="h">Missing qty by user</h2><p class="note">Top 15 users by missing qty. Lines with no user (mostly bt_returns) are shown as "No user". Click a bar to search for that user.</p></div></div>
+    <div class="chart" id="mUser"></div>
+  </section>
+  <section class="panel mv" id="m-sec">
+    <div class="ph"><div class="ico" style="--ic:rgba(167,139,250,.16);--icc:var(--p)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M10 10v10"/></svg></div><div><h2 class="h">Missing putaway lines</h2></div></div>
+    <div class="tablewrap">
+      <table id="mtbl">
+        <thead><tr>
+          <th class="colwh"><button type="button" data-msort="wh">Warehouse</button></th>
+          <th><button type="button" data-msort="cont">Container</button></th>
+          <th><button type="button" data-msort="bar">Barcode</button></th>
+          <th><button type="button" data-msort="ptype">Process type</button></th>
+          <th class="num"><button type="button" data-msort="qty">Missing qty</button></th>
+          <th class="hide-sm"><button type="button" data-msort="asn">ASN</button></th>
+          <th class="hide-sm"><button type="button" data-msort="user">User</button></th>
+          <th class="hide-sm"><button type="button" data-msort="exp">Expiry</button></th>
+          <th><button type="button" data-msort="at">Marked missing</button></th>
+          <th class="num"><button type="button" data-msort="age">Age (days)</button></th>
+        </tr></thead>
+        <tbody id="mbody"></tbody>
+      </table>
+    </div>
+    <div class="foot"><span id="mcount"></span><button class="btn" id="mmore" type="button" hidden>Show 200 more</button></div>
+  </section>
 </main>
 
 <script>
@@ -516,6 +580,7 @@ const SB_URL = 'https://zjqjdfbylnplwsavvonh.supabase.co';
 const SB_READ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqcWpkZmJ5bG5wbHdzYXZ2b25oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MDI1NzIsImV4cCI6MjEwNzQ3ODU3Mn0.KJxS5FHFpQz-eQGQzO8yI0il8uNPrjKfXAEBStfcmjk';
 const WAREHOUSES = ['CAIID01', 'CAIID02', 'CAIID03', 'CAIID04', 'CAIID05', 'CAIID06', 'CAIID07'];
 const CHECK_EVERY_SECONDS = 60;
+/* Missing putaway: the Refresh bookmark saves the Putaway Missing files next to the productivity files (row 5). */
 /* Attendance sheet with employee IDs and names (Google Sheet > File > Share > Publish to web > that tab > CSV).
    An ID like MAK00453Y is matched to a username like mak00453you@... (vendor + employee number). */
 const ATTEND_SHEET_ID = '1GaMh4GIfanzEvJYpbtvuVLpawERz_-kRzSrWyqovpXs';
@@ -538,7 +603,7 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
   ];
   const AGL = Object.fromEntries(AG.map((a) => [a.k, a.l]));
   const ageBucket = (d) => AG.find((a) => a.t(d)).k;
-  const st = { pten: 'All', phour: 'All', pday: null, pptype: 'All', psort: 'items', pdir: -1, pshown: 200, mode: 'pend', reason: 'All', rage: null, rsort: 'qty', rdir: -1, rshown: 200, whs: new Set(), from: '', to: '', status: 'All', ptype: 'All', food: 'All', q: '', age: null, sortKey: 'age', sortDir: -1, shown: 200 };
+  const st = { mptype: 'All', mage: null, msort: 'qty', mdir: -1, mshown: 200, pten: 'All', phour: 'All', pday: null, pptype: 'All', psort: 'items', pdir: -1, pshown: 200, mode: 'pend', reason: 'All', rage: null, rsort: 'qty', rdir: -1, rshown: 200, whs: new Set(), from: '', to: '', status: 'All', ptype: 'All', food: 'All', q: '', age: null, sortKey: 'age', sortDir: -1, shown: 200 };
   const H = { apikey: SB_READ_KEY, Authorization: 'Bearer ' + SB_READ_KEY };
   const API = SB_URL + '/rest/v1/stocktake_snapshots?id=eq.3&select=';
   let RAW = null, L = [], lastAt = null, updatedLabel = '';
@@ -583,14 +648,14 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
     try {
       if (RAW && !force) {
         const r = await fetch(API + 'updated_at', { headers: H, cache: 'no-store' });
-        if (r.ok) { const j = await r.json(); if (j[0] && j[0].updated_at === lastAt) { await loadRes(); await loadProdLive(); await loadClosed(); setLive('ok', 'LIVE'); build(); render(); return; } }
+        if (r.ok) { const j = await r.json(); if (j[0] && j[0].updated_at === lastAt) { await loadRes(); await loadProdLive(); await loadMissLive(); await loadClosed(); setLive('ok', 'LIVE'); build(); render(); return; } }
       }
       const res = await fetch(API + 'updated_at,row_count,cols,rows', { headers: H, cache: 'no-store' });
       if (!res.ok) throw new Error('Supabase answered ' + res.status);
       const j = await res.json();
       if (!j[0]) { RAW = null; setLive('err', 'No data yet'); render('No data yet. Click the Refresh Putaway bookmark on grocery-tools.noon.team.'); return; }
       RAW = j[0]; lastAt = RAW.updated_at; updatedLabel = when(lastAt); $('#loadedAt').textContent = updatedLabel;
-      build(); fillSelects(); await loadRes(); await loadProdLive(); await loadClosed(); setLive('ok', 'LIVE'); render();
+      build(); fillSelects(); await loadRes(); await loadProdLive(); await loadMissLive(); await loadClosed(); setLive('ok', 'LIVE'); render();
     } catch (e) { setLive('err', 'Load failed'); if (!RAW) render('Could not load the data. ' + e.message); }
   }
   let prodAt = null;
@@ -605,7 +670,7 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
       let src = d;
       if (d.cols.length === 1 && d.cols[0] === 'csv') { // whole BigQuery files saved by Supabase: parse them here
         const cols = ['partner_warehouse_code', 'username', 'process_type', 'day', 'hour', 'putaway_items']; const seen = new Set(); const rows = [];
-        d.rows.forEach((f) => { d3.csvParse(String(f[0] || '').replace(/^\uFEFF/, '')).forEach((r) => { const a = cols.map((c) => String(r[c] ?? '').trim()); const k = a.join('|'); if (!seen.has(k)) { seen.add(k); rows.push(a); } }); });
+        d.rows.forEach((f) => { const pr = d3.csvParse(String(f[0] || '').replace(/^\uFEFF/, '')); if (!pr.columns.includes('putaway_items')) return; pr.forEach((r) => { const a = cols.map((c) => String(r[c] ?? '').trim()); const k = a.join('|'); if (!seen.has(k)) { seen.add(k); rows.push(a); } }); });
         src = { cols, rows };
       }
       const ix = Object.fromEntries(src.cols.map((c, i) => [c, i]));
@@ -702,15 +767,17 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
     $('#flt').textContent = ex.length ? ' · ' + ex.join(' · ') : '';
     $('#exScope').textContent = 'Export: ' + (st.whs.size ? selList().join(', ') : 'all warehouses') + (ex.length ? ' (filtered)' : '');
     $('#tagAge').hidden = !st.age; $('#tagAge').textContent = st.age ? 'Age: ' + AGL[st.age] + ' ×' : '';
-    document.body.classList.toggle('mode-res', st.mode === 'res'); document.body.classList.toggle('mode-prod', st.mode === 'prod');
-    { const at = st.mode === 'res' ? rAt : st.mode === 'prod' ? (pMeta && pMeta.live ? prodAt : null) : lastAt;
-      const ms = at ? Date.parse(at) : NaN; const lab = $('#loadedAt'); const what = st.mode === 'res' ? 'Reservations' : st.mode === 'prod' ? 'Productivity' : 'Putaway';
-      if (isNaN(ms)) { lab.textContent = st.mode === 'prod' && pMeta && !pMeta.live ? 'file loaded' : '—'; lab.style.color = ''; lab.title = ''; }
+    document.body.classList.toggle('mode-res', st.mode === 'res'); document.body.classList.toggle('mode-prod', st.mode === 'prod'); document.body.classList.toggle('mode-miss', st.mode === 'miss');
+    { const at = st.mode === 'res' ? rAt : st.mode === 'prod' ? (pMeta && pMeta.live ? prodAt : null) : st.mode === 'miss' ? (mMeta && mMeta.live ? mAt : null) : lastAt;
+      const ms = at ? Date.parse(at) : NaN; const lab = $('#loadedAt'); const what = st.mode === 'res' ? 'Reservations' : st.mode === 'prod' ? 'Productivity' : st.mode === 'miss' ? 'Missing putaway' : 'Putaway';
+      if (isNaN(ms)) { lab.textContent = (st.mode === 'prod' && pMeta && !pMeta.live) || (st.mode === 'miss' && mMeta && !mMeta.live) ? 'file loaded' : '—'; lab.style.color = ''; lab.title = ''; }
       else { const mins = Math.round((Date.now() - ms) / 6e4); lab.textContent = when(at) + (mins > 30 ? ' · ' + (mins < 120 ? mins + ' min' : Math.round(mins / 60) + ' h') + ' old' : '');
         lab.style.color = mins > 30 ? 'var(--o)' : ''; lab.title = mins > 30 ? what + ' data has not been refreshed for ' + mins + ' minutes. Is its bookmark still running on grocery-tools?' : what + ' data, refreshed by its bookmark every 15 minutes'; } }
     document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === st.mode)));
     if (st.mode === 'res') { drawRes(); drawDr(); return; }
     if (st.mode === 'prod') { drawProd(); drawDr(); return; }
+    if (st.mode === 'miss') { drawMiss(); drawDr(); return; }
+    { const lab = document.querySelector('.dr > span'); if (lab) lab.textContent = 'Created'; }
     const isC = st.status === 'closed'; document.body.classList.toggle('st-closed', isC);
     { const lab = document.querySelector('.dr > span'); if (lab) lab.textContent = isC ? 'Closed' : 'Created'; }
     $('#jobsTitle').textContent = isC ? 'Closed putaway jobs' : 'Open putaway jobs';
@@ -1170,6 +1237,169 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
     add('Reservations', resOut());
     XLSX.writeFile(wb, `Reservations_${scopeFile()}_${stamp()}.xlsx`);
   });
+  // ---------- missing putaway (BigQuery report "BQ Report for Putaway Missing") ----------
+  // The bookmark saves the missing files next to the productivity files (row 5); a file is a missing file when it has marked_missing_at.
+  const M_KEY = 'putaway_missing_v1';
+  const M_COLS = ['partner_warehouse_code', 'container_barcode', 'username', 'process_type', 'asn_nr', 'marked_missing_at', 'pbarcode_canonical', 'id_partner', 'expiry_date', 'qty'];
+  let M = [], MR = [], mMeta = null, mAt = null;
+  const isMissFile = (cols) => cols.includes('marked_missing_at') && cols.includes('qty');
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const localTs = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  function missRowsFromCsv(text) {
+    const rows = d3.csvParse(String(text || '').replace(/^\uFEFF/, ''));
+    if (!isMissFile(rows.columns)) return null;
+    return rows.map((r) => M_COLS.map((c) => String(r[c] ?? '').trim()));
+  }
+  function setMissRows(rows) {
+    const seen = new Set(); MR = rows.filter((a) => { const k = a.join('|'); if (seen.has(k)) return false; seen.add(k); return true; }); buildMiss();
+  }
+  function buildMiss() {
+    const t = Date.now(); const ix = Object.fromEntries(M_COLS.map((c, i) => [c, i]));
+    M = MR.map((a) => {
+      const raw = a[ix.marked_missing_at]; const ms = Date.parse(String(raw).replace(' ', 'T'));
+      const ok = !isNaN(ms); const age = ok ? Math.max(0, Math.floor((t - ms) / 864e5)) : 0; const at = ok ? localTs(ms) : String(raw).slice(0, 16);
+      const ufull = a[ix.username];
+      return { wh: a[ix.partner_warehouse_code], cont: a[ix.container_barcode], ufull, user: ufull ? ufull.split('@')[0] : '', ptype: a[ix.process_type] || '—', asn: a[ix.asn_nr], at, day: at.slice(0, 10), age, ab: ageBucket(age), bar: a[ix.pbarcode_canonical], idp: a[ix.id_partner], exp: a[ix.expiry_date], qty: +a[ix.qty] || 0 };
+    }).filter((l) => WAREHOUSES.includes(l.wh));
+    const s = $('#mptype'); const vals = [...new Set(M.map((l) => l.ptype))].sort(); const cur = st.mptype;
+    s.replaceChildren(new Option('All process types', 'All'), ...vals.map((v) => new Option(v, v))); s.value = vals.includes(cur) ? cur : 'All'; st.mptype = s.value;
+  }
+  try { const raw = localStorage.getItem(M_KEY); if (raw) { const o = JSON.parse(raw); mMeta = o.meta || null; setMissRows(o.rows || []); } } catch (e) {}
+  async function loadMissLive() {
+    try {
+      const A = SB_URL + '/rest/v1/stocktake_snapshots?id=eq.5&select=';
+      const r = await fetch(A + 'updated_at', { headers: H, cache: 'no-store' }); if (!r.ok) return;
+      const j = await r.json(); if (!j[0] || j[0].updated_at === mAt) return;
+      if (mMeta && !mMeta.live && mMeta.at > Date.parse(j[0].updated_at)) return; // a newer file you loaded yourself wins
+      const r2 = await fetch(A + 'updated_at,cols,rows', { headers: H, cache: 'no-store' }); if (!r2.ok) return;
+      const d = (await r2.json())[0]; if (!d || !(d.cols.length === 1 && d.cols[0] === 'csv')) return;
+      const rows = []; let files = 0;
+      d.rows.forEach((f) => { const x = missRowsFromCsv(f[0]); if (x) { files++; rows.push(...x); } });
+      mAt = d.updated_at;
+      if (!files) return; // this refresh had no missing files: keep what is shown
+      setMissRows(rows); mMeta = { live: true, at: Date.parse(d.updated_at), files: [files + ' file' + (files === 1 ? '' : 's')] };
+    } catch (e) {}
+  }
+  async function loadMissFiles(files) {
+    try {
+      const rows = [];
+      for (const f of files) { const x = missRowsFromCsv(await f.text()); if (!x) throw new Error(f.name + ' is not the Putaway Missing export (needs marked_missing_at and qty).'); rows.push(...x); }
+      setMissRows(rows); mMeta = { at: Date.now(), files: files.map((f) => f.name) };
+      try { localStorage.setItem(M_KEY, JSON.stringify({ meta: mMeta, rows: MR })); } catch (e) { alert('The file is loaded but too big to keep after closing the page.'); }
+      st.mshown = 200; render();
+    } catch (e) { alert(e.message); }
+  }
+  const missView = (skip) => {
+    const q = st.q.trim().toLowerCase();
+    return M.filter((l) => (skip === 'wh' || inWh(l.wh)) && (!st.from || l.day >= st.from) && (!st.to || l.day <= st.to) && (skip === 'ptype' || st.mptype === 'All' || l.ptype === st.mptype) && (skip === 'age' || !st.mage || l.ab === st.mage) && matchQ(q, l.cont, l.bar, l.asn, l.user, l.ptype));
+  };
+  const mk2 = (v) => ({ qty: d3.sum(v, (l) => l.qty), lines: v.length, conts: new Set(v.map((l) => l.wh + '|' + l.cont)).size, bars: new Set(v.map((l) => l.bar)).size, users: new Set(v.map((l) => l.user).filter(Boolean)).size, old: d3.sum(v.filter((l) => l.age > 2), (l) => l.qty), oldest: v.length ? d3.max(v, (l) => l.age) : 0 });
+  function hbars(box, rows, label, onClick, isSel) {
+    box.replaceChildren();
+    if (!rows.length) { box.append(el('div', 'msg', M.length ? 'No missing lines for these filters.' : 'No data yet.')); return; }
+    const W = Math.max(280, box.clientWidth), rowH = 28, Hh = rows.length * rowH + 6, L0 = 170, Rr = 150;
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${Hh}`).attr('height', Hh).attr('role', 'img');
+    const x = d3.scaleLinear([0, d3.max(rows, (r) => r[1][0]) || 1], [0, Math.max(10, W - L0 - Rr)]);
+    const g = svg.selectAll('g').data(rows).join('g').attr('transform', (d, i) => `translate(0,${i * rowH + 3})`).style('cursor', 'pointer').on('click', (e, d) => onClick(d[0]));
+    g.append('text').attr('x', L0 - 10).attr('y', rowH / 2 - 1).attr('dy', '.35em').attr('text-anchor', 'end').attr('font-size', 12).style('fill', (d) => (isSel(d[0]) ? 'var(--y)' : 'var(--muted)')).text((d) => (d[0].length > 24 ? d[0].slice(0, 23) + '…' : d[0])).append('title').text((d) => d[0]);
+    g.append('rect').attr('x', L0).attr('y', 5).attr('height', rowH - 11).attr('rx', 4).attr('width', (d) => Math.max(2, x(d[1][0]))).style('fill', (d, i) => (isSel(d[0]) || i === 0 ? 'var(--r)' : 'var(--b)'));
+    g.append('text').attr('x', (d) => L0 + Math.max(2, x(d[1][0])) + 6).attr('y', rowH / 2 - 1).attr('dy', '.35em').attr('font-size', 12).attr('font-weight', 700).style('fill', 'var(--fg)').text(label);
+  }
+  function drawMiss() {
+    const ex = []; if (st.from || st.to) ex.push('marked ' + (st.from || 'start') + ' → ' + (st.to || 'today')); if (st.mptype !== 'All') ex.push(st.mptype); if (st.mage) ex.push('missing for ' + AGL[st.mage]); if (st.q.trim()) ex.push('search "' + st.q.trim() + '"');
+    $('#selName').textContent = scopeName(); $('#flt').textContent = ' · missing putaway' + (ex.length ? ' · ' + ex.join(' · ') : '');
+    $('#exScope').textContent = 'Export: ' + (st.whs.size ? selList().join(', ') : 'all warehouses') + ' missing putaway' + (ex.length ? ' (filtered)' : '');
+    $('#tagAge').hidden = !st.mage; $('#tagAge').textContent = st.mage ? 'Missing for: ' + AGL[st.mage] + ' ×' : '';
+    { const lab = document.querySelector('.dr > span'); if (lab) lab.textContent = 'Marked missing'; }
+    $('#mInfo').textContent = mMeta ? (mMeta.live ? 'Live, from the Refresh bookmark (' + mMeta.files.join(', ') + ') · ' + when(mMeta.at) : 'Loaded ' + mMeta.files.join(', ') + ' · ' + when(mMeta.at) + ' · kept in this browser only') + ' · times in your local time'
+      : 'No missing putaway data yet. Run the Refresh bookmark on grocery-tools.noon.team, or export BQ Report for Putaway Missing, download it from BigQuery Jobs and click "Load missing CSV".';
+    const all = missView('wh');
+    $('#mcards').replaceChildren(...WAREHOUSES.map((wh) => {
+      const v = all.filter((l) => l.wh === wh); const k = mk2(v);
+      const b = el('button', 'card'); b.type = 'button'; b.dataset.wh = wh; b.setAttribute('aria-pressed', String(st.whs.has(wh)));
+      const top = el('div', 'card-top'); const sk = el('span', 'skus'); sk.append(el('b', '', F(k.lines)), k.lines === 1 ? ' line' : ' lines'); top.append(el('span', 'wh', wh), sk);
+      const bar = el('div', 'bar'); AG.forEach((a) => { const n = d3.sum(v.filter((l) => l.ab === a.k), (l) => l.qty); const i = el('i'); i.style.width = (100 * n / (k.qty || 1)) + '%'; i.style.background = a.c; bar.append(i); });
+      const mini = el('div', 'mini'); const part = (x, label, bad) => { const sp = el('span', bad ? 'bad' : ''); sp.append(el('b', '', F(x)), ' ' + label); return sp; };
+      mini.append(part(k.conts, 'containers'), part(k.bars, 'barcodes'), part(k.old, 'over 2d', k.old > 0), part(k.oldest, 'days oldest', k.oldest > 2));
+      b.append(top, el('div', 'big', F(k.qty)), el('div', 'lbl', 'Missing qty'), bar, mini); return b;
+    }));
+    const cnt = d3.rollup(all, (v) => d3.sum(v, (l) => l.qty), (l) => l.wh);
+    const chip = (w, label, n) => { const b = el('button', 'chip', label); b.append(el('span', 'n', F(n))); b.type = 'button'; b.dataset.wh = w; b.setAttribute('aria-pressed', String(w === 'All' ? !st.whs.size : st.whs.has(w))); return b; };
+    $('#chips').replaceChildren(chip('All', 'All warehouses', d3.sum(all, (l) => l.qty)), ...WAREHOUSES.map((w) => chip(w, w, cnt.get(w) || 0)));
+    const v = missView(); const k = mk2(v);
+    document.querySelectorAll('#mkpis [data-m]').forEach((e) => { e.textContent = M.length ? F(k[e.dataset.m]) : '—'; });
+    // aging
+    const av = missView('age'); const data = AG.map((a) => { const x = av.filter((l) => l.ab === a.k); return { ...a, n: d3.sum(x, (l) => l.qty), lines: x.length }; });
+    const max = d3.max(data, (d) => d.n) || 1, tq = d3.sum(data, (d) => d.n) || 1, Pc = d3.format('.1%');
+    const head = el('div', 'exhead'); head.append(el('span', '', 'Missing for'), el('span', '', ''), el('span', '', 'Qty'), el('span', '', 'Share'), el('span', '', 'Lines'));
+    $('#mAge').replaceChildren(head, ...data.map((d) => { const b = el('button', 'exrow'); b.type = 'button'; b.dataset.mage = d.k; b.setAttribute('aria-pressed', String(st.mage === d.k));
+      const l = el('span', 'exl'); const dot = el('i'); dot.style.background = d.c; l.append(dot, d.l);
+      const tr = el('span', 'extrack'); const f = el('i'); f.style.width = (100 * d.n / max) + '%'; f.style.background = d.c; if (!d.n) f.style.minWidth = '0'; tr.append(f);
+      b.append(l, tr, el('span', 'exq', F(d.n)), el('span', 'exp', d.n ? Pc(d.n / tq) : '–'), el('span', 'exs', F(d.lines))); return b; }));
+    // process types
+    const types = d3.rollups(missView('ptype'), (x) => [d3.sum(x, (l) => l.qty), x.length], (l) => l.ptype).sort((a, b) => b[1][0] - a[1][0]);
+    hbars($('#mType'), types, (d) => F(d[1][0]) + ' qty · ' + F(d[1][1]) + ' lines', (p) => { st.mptype = st.mptype === p ? 'All' : p; $('#mptype').value = st.mptype; st.mshown = 200; render(); }, (p) => p === st.mptype);
+    // by day marked, last 30 days
+    { const box = $('#mDay'); box.replaceChildren();
+      const days = []; for (let i = 29; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(iso(d)); }
+      const c2 = d3.rollup(v, (x) => d3.sum(x, (l) => l.qty), (l) => l.day); const dd = days.map((d) => [d, c2.get(d) || 0]);
+      const W = Math.max(300, box.clientWidth), Hh = 190, m = { t: 18, r: 8, b: 26, l: 8 };
+      const x = d3.scaleBand(days, [m.l, W - m.r]).padding(0.18); const y = d3.scaleLinear([0, d3.max(dd, (d) => d[1]) || 1], [Hh - m.b, m.t]);
+      const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${Hh}`).attr('height', Hh).attr('role', 'img').attr('aria-label', 'Missing qty by day');
+      const t = tipFor(box);
+      svg.selectAll('rect').data(dd).join('rect').attr('x', (d) => x(d[0])).attr('width', x.bandwidth()).attr('y', (d) => y(d[1])).attr('height', (d) => y(0) - y(d[1])).attr('rx', 3)
+        .style('fill', (d) => (d[0] === days[29] ? 'var(--r)' : 'var(--b)')).on('mousemove', (e, d) => showTip(box, t, e, d[0], F(d[1]) + ' qty marked missing')).on('mouseleave', () => { t.hidden = true; });
+      svg.selectAll('text.v').data(dd.filter((d) => d[1])).join('text').attr('class', 'v').attr('x', (d) => x(d[0]) + x.bandwidth() / 2).attr('y', (d) => y(d[1]) - 4).attr('text-anchor', 'middle').attr('font-size', 10).style('fill', 'var(--muted)').text((d) => (x.bandwidth() > 22 ? d3.format('~s')(d[1]) : ''));
+      const step = Math.ceil(30 / Math.max(1, Math.floor(W / 60)));
+      svg.selectAll('text.d').data(days.filter((d, i) => (29 - i) % step === 0)).join('text').attr('class', 'd').attr('x', (d) => x(d) + x.bandwidth() / 2).attr('y', Hh - 8).attr('text-anchor', 'middle').attr('font-size', 10.5).style('fill', 'var(--muted)').text((d) => d.slice(5)); }
+    // users
+    const users = d3.rollups(v, (x) => [d3.sum(x, (l) => l.qty), x.length], (l) => l.user || 'No user').sort((a, b) => b[1][0] - a[1][0]).slice(0, 15);
+    hbars($('#mUser'), users, (d) => F(d[1][0]) + ' qty · ' + F(d[1][1]) + ' lines', (u) => { if (u === 'No user') return; const qv = st.q === u ? '' : u; st.q = qv; $('#q').value = qv; st.mshown = 200; render(); }, (u) => st.q.trim() === u);
+    // table
+    const tv = v.slice().sort((a, b) => { const va = a[st.msort], vb = b[st.msort]; const c = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb)); return c * st.mdir || b.qty - a.qty; });
+    document.querySelectorAll('#mtbl th').forEach((th) => { const kk = th.querySelector('button').dataset.msort; if (kk === st.msort) th.setAttribute('aria-sort', st.mdir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort'); });
+    $('#mtbl').classList.toggle('single', st.whs.size === 1);
+    const frag = document.createDocumentFragment();
+    tv.slice(0, st.mshown).forEach((l) => { const tr = el('tr', l.age > 7 ? 'age-r' : l.age > 2 ? 'age-o' : ''); const td = (c, x) => tr.append(el('td', c, x));
+      td('c-wh colwh', l.wh); td('c-loc', l.cont); td('c-bar', l.bar); td('c-fam', l.ptype); td('num', F(l.qty)); td('c-fam hide-sm', l.asn || '—'); td('c-fam hide-sm', l.user || '—'); td('c-date hide-sm', l.exp || '—'); td('c-date', l.at); td('num age', F(l.age)); frag.append(tr); });
+    $('#mbody').replaceChildren(frag);
+    $('#mcount').textContent = tv.length ? `Showing ${F(Math.min(st.mshown, tv.length))} of ${F(tv.length)} lines · ${F(d3.sum(tv, (l) => l.qty))} missing qty · ${F(new Set(tv.map((l) => l.wh + '|' + l.cont)).size)} containers` : (M.length ? 'No missing lines match these filters.' : '');
+    $('#mmore').hidden = tv.length <= st.mshown;
+  }
+  $('#mLoad').addEventListener('click', () => { $('#mFile').value = ''; $('#mFile').click(); });
+  $('#mFile').addEventListener('change', (e) => { const f = [...e.target.files]; if (f.length) loadMissFiles(f); });
+  document.addEventListener('dragover', (e) => { if (st.mode === 'miss') e.preventDefault(); });
+  document.addEventListener('drop', (e) => { if (st.mode !== 'miss') return; e.preventDefault(); const f = [...e.dataTransfer.files].filter((x) => /\.csv$/i.test(x.name)); if (f.length) loadMissFiles(f); });
+  $('#mptype').addEventListener('change', (e) => { st.mptype = e.target.value; st.mshown = 200; render(); });
+  $('#mAge').addEventListener('click', (e) => { const b = e.target.closest('button[data-mage]'); if (b) { st.mage = st.mage === b.dataset.mage ? null : b.dataset.mage; st.mshown = 200; render(); } });
+  $('#mcards').addEventListener('click', (e) => { const b = e.target.closest('button[data-wh]'); if (b) toggleWh(b.dataset.wh); });
+  $('#mmore').addEventListener('click', () => { st.mshown += 200; render(); });
+  $('#mtbl thead').addEventListener('click', (e) => { const b = e.target.closest('button[data-msort]'); if (!b) return; const k = b.dataset.msort; if (k === st.msort) st.mdir = -st.mdir; else { st.msort = k; st.mdir = ['qty', 'age'].includes(k) ? -1 : 1; } render(); });
+  const missOut = () => missView().sort((a, b) => a.wh.localeCompare(b.wh) || b.qty - a.qty).map((l) => ({ Warehouse: l.wh, Container: l.cont, Barcode: l.bar, 'Process type': l.ptype, 'Missing qty': l.qty, ASN: l.asn, User: l.ufull, 'Expiry date': l.exp, 'Marked missing (local)': l.at, 'Age (days)': l.age, 'Missing for': AGL[l.ab], 'ID partner': l.idp }));
+  $('#exCsv').addEventListener('click', (e) => {
+    if (st.mode !== 'miss') return; e.stopImmediatePropagation();
+    const r = missOut(); if (!r.length) { alert('No missing lines match these filters.'); return; }
+    download(new Blob([toCSV(r)], { type: 'text/csv;charset=utf-8' }), `Putaway_missing_${scopeFile()}_${stamp()}.csv`);
+  });
+  $('#exXlsx').addEventListener('click', (e) => {
+    if (st.mode !== 'miss') return; e.stopImmediatePropagation();
+    if (!M.length) { alert('No missing putaway data yet.'); return; }
+    if (!window.XLSX) { alert('Excel export could not load. Check your connection and try again.'); return; }
+    const wb = XLSX.utils.book_new();
+    const add = (name, rows) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Note: 'No rows' }]); const cols = Object.keys(rows[0] || { Note: '' }); ws['!cols'] = cols.map((c) => ({ wch: Math.min(40, Math.max(c.length + 2, ...rows.slice(0, 300).map((x) => String(x[c] ?? '').length + 1))) })); XLSX.utils.book_append_sheet(wb, ws, name); };
+    const info = XLSX.utils.aoa_to_sheet([['CAIID Missing Putaway export'], [], ['Warehouses', scopeName()], ['Marked from', st.from || 'Start'], ['Marked to', st.to || 'Today'], ['Process type', st.mptype], ['Missing for', st.mage ? AGL[st.mage] : 'All'], ['Search', st.q.trim() || '—'], ['Data', mMeta ? when(mMeta.at) : '—'], ['Exported', new Date().toLocaleString()]]);
+    info['!cols'] = [{ wch: 16 }, { wch: 50 }]; XLSX.utils.book_append_sheet(wb, info, 'Info');
+    const v = missView(); const whs = st.whs.size ? selList() : WAREHOUSES;
+    const sum = whs.map((w) => { const k = mk2(v.filter((l) => l.wh === w)); return { Warehouse: w, 'Missing qty': k.qty, Lines: k.lines, Containers: k.conts, Barcodes: k.bars, 'Qty over 2 days': k.old, 'Oldest (days)': k.oldest }; });
+    if (whs.length > 1) { const k = mk2(v); sum.push({ Warehouse: 'Total', 'Missing qty': k.qty, Lines: k.lines, Containers: k.conts, Barcodes: k.bars, 'Qty over 2 days': k.old, 'Oldest (days)': k.oldest }); }
+    add('Warehouses', sum);
+    add('Process types', d3.rollups(v, (x) => [d3.sum(x, (l) => l.qty), x.length], (l) => l.ptype).sort((a, b) => b[1][0] - a[1][0]).map(([p, [q, n]]) => ({ 'Process type': p, 'Missing qty': q, Lines: n })));
+    const av = missView('age'); add('Aging', AG.map((a) => ({ 'Missing for': a.l, 'Missing qty': d3.sum(av.filter((l) => l.ab === a.k), (l) => l.qty), Lines: av.filter((l) => l.ab === a.k).length })));
+    add('Users', d3.rollups(v, (x) => [d3.sum(x, (l) => l.qty), x.length, new Set(x.map((l) => l.wh)).size ? [...new Set(x.map((l) => l.wh))].join(', ') : ''], (l) => l.ufull || 'No user').sort((a, b) => b[1][0] - a[1][0]).map(([u, [q, n, w]]) => ({ User: u, Warehouses: w, 'Missing qty': q, Lines: n })));
+    add('Missing lines', missOut());
+    XLSX.writeFile(wb, `Putaway_missing_${scopeFile()}_${stamp()}.xlsx`);
+  });
+
   $('#exCsv').addEventListener('click', () => { if (!RAW) { alert('No data loaded yet.'); return; } const r = jobsOut(); if (!r.length) { alert('No jobs match these filters.'); return; } download(new Blob([toCSV(r)], { type: 'text/csv;charset=utf-8' }), `Putaway_open_${scopeFile()}_${stamp()}.csv`); });
   $('#exXlsx').addEventListener('click', () => {
     if (!RAW) { alert('No data loaded yet.'); return; }
@@ -1203,14 +1433,14 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
   ['status', 'ptype', 'food'].forEach((k) => $('#' + k).addEventListener('change', (e) => { st[k] = e.target.value; st.shown = 200; render(); }));
   let qt; $('#q').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.shown = 200; render(); }, 200); });
   $('#ageChart').addEventListener('click', (e) => { const b = e.target.closest('button[data-age]'); if (b) { st.age = st.age === b.dataset.age ? null : b.dataset.age; st.shown = 200; render(); } });
-  $('#tagAge').addEventListener('click', () => { if (st.mode === 'res') st.rage = null; else st.age = null; render(); });
+  $('#tagAge').addEventListener('click', () => { if (st.mode === 'res') st.rage = null; else if (st.mode === 'miss') st.mage = null; else st.age = null; render(); });
   document.querySelector('.modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; st.mode = b.dataset.mode; render(); });
   $('#reason').addEventListener('change', (e) => { st.reason = e.target.value; st.rshown = 200; render(); });
   $('#rAge').addEventListener('click', (e) => { const b = e.target.closest('button[data-rage]'); if (b) { st.rage = st.rage === b.dataset.rage ? null : b.dataset.rage; st.rshown = 200; render(); } });
   $('#rcards').addEventListener('click', (e) => { const b = e.target.closest('button[data-wh]'); if (b) toggleWh(b.dataset.wh); });
   $('#rmore').addEventListener('click', () => { st.rshown += 200; render(); });
   $('#rtbl thead').addEventListener('click', (e) => { const b = e.target.closest('button[data-rsort]'); if (!b) return; const k = b.dataset.rsort; if (k === st.rsort) st.rdir = -st.rdir; else { st.rsort = k; st.rdir = ['qty', 'age'].includes(k) ? -1 : 1; } render(); });
-  $('#reset').addEventListener('click', () => { st.reason = 'All'; st.rage = null; $('#reason').value = 'All'; st.phour = 'All'; st.pten = 'All'; });
+  $('#reset').addEventListener('click', () => { st.reason = 'All'; st.rage = null; $('#reason').value = 'All'; st.phour = 'All'; st.pten = 'All'; st.mptype = 'All'; st.mage = null; st.mshown = 200; $('#mptype').value = 'All'; });
   $('#reset').addEventListener('click', () => { st.whs.clear(); Object.assign(st, { from: '', to: '', status: 'All', ptype: 'All', food: 'All', q: '', age: null, sortKey: 'age', sortDir: -1, shown: 200 }); ['#q', '#dFrom', '#dTo'].forEach((s) => { $(s).value = ''; }); ['#status', '#ptype', '#food'].forEach((s) => { $(s).value = 'All'; }); render(); });
   setInterval(() => { if (!document.hidden) loadClosed(); }, CHECK_EVERY_SECONDS * 1000);
   $('#more').addEventListener('click', () => { st.shown += 200; drawTable(); });
