@@ -580,7 +580,7 @@ const SB_URL = 'https://zjqjdfbylnplwsavvonh.supabase.co';
 const SB_READ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqcWpkZmJ5bG5wbHdzYXZ2b25oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MDI1NzIsImV4cCI6MjEwNzQ3ODU3Mn0.KJxS5FHFpQz-eQGQzO8yI0il8uNPrjKfXAEBStfcmjk';
 const WAREHOUSES = ['CAIID01', 'CAIID02', 'CAIID03', 'CAIID04', 'CAIID05', 'CAIID06', 'CAIID07'];
 const CHECK_EVERY_SECONDS = 60;
-/* Missing putaway: the Refresh bookmark saves the Putaway Missing files next to the productivity files (row 5). */
+/* Missing putaway: the Refresh bookmark saves the Putaway Missing files into stocktake_snapshots row 7 (save_missing_urls). */
 /* Attendance sheet with employee IDs and names (Google Sheet > File > Share > Publish to web > that tab > CSV).
    An ID like MAK00453Y is matched to a username like mak00453you@... (vendor + employee number). */
 const ATTEND_SHEET_ID = '1GaMh4GIfanzEvJYpbtvuVLpawERz_-kRzSrWyqovpXs';
@@ -1238,7 +1238,7 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
     XLSX.writeFile(wb, `Reservations_${scopeFile()}_${stamp()}.xlsx`);
   });
   // ---------- missing putaway (BigQuery report "BQ Report for Putaway Missing") ----------
-  // The bookmark saves the missing files next to the productivity files (row 5); a file is a missing file when it has marked_missing_at.
+  // The bookmark saves the missing files into row 7; a file counts only when it has marked_missing_at.
   const M_KEY = 'putaway_missing_v1';
   const M_COLS = ['partner_warehouse_code', 'container_barcode', 'username', 'process_type', 'asn_nr', 'marked_missing_at', 'pbarcode_canonical', 'id_partner', 'expiry_date', 'qty'];
   let M = [], MR = [], mMeta = null, mAt = null;
@@ -1267,7 +1267,7 @@ const ATTEND_CSV_URL_2 = 'https://docs.google.com/spreadsheets/d/' + ATTEND_SHEE
   try { const raw = localStorage.getItem(M_KEY); if (raw) { const o = JSON.parse(raw); mMeta = o.meta || null; setMissRows(o.rows || []); } } catch (e) {}
   async function loadMissLive() {
     try {
-      const A = SB_URL + '/rest/v1/stocktake_snapshots?id=eq.5&select=';
+      const A = SB_URL + '/rest/v1/stocktake_snapshots?id=eq.7&select=';
       const r = await fetch(A + 'updated_at', { headers: H, cache: 'no-store' }); if (!r.ok) return;
       const j = await r.json(); if (!j[0] || j[0].updated_at === mAt) return;
       if (mMeta && !mMeta.live && mMeta.at > Date.parse(j[0].updated_at)) return; // a newer file you loaded yourself wins
